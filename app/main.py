@@ -6,15 +6,23 @@ from fastapi import FastAPI, HTTPException
 from app.database import (
     get_recent_predictions,
     init_database,
+    save_ground_truth,
     save_prediction,
 )
 from app.model_service import ModelService
 from app.schemas import (
     DriftReportResponse,
+    LabelRequest,
+    LabelResponse,
     MonitoringReportResponse,
+    PerformanceReportResponse,
     PredictionLogResponse,
     PredictionRequest,
     PredictionResponse,
+)
+
+from monitoring.performance import (
+    build_performance_report,
 )
 
 from monitoring.drift import build_drift_report
@@ -121,3 +129,42 @@ def drift_report(
     )
 
     return DriftReportResponse(**report)
+
+
+@app.post(
+    "/labels",
+    response_model=LabelResponse,
+)
+def submit_label(
+    request: LabelRequest,
+) -> LabelResponse:
+    try:
+        save_ground_truth(
+            request_id=request.request_id,
+            actual_label=request.actual_label,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error),
+        ) from error
+
+    return LabelResponse(
+        request_id=request.request_id,
+        actual_label=request.actual_label,
+        status="stored",
+    )
+
+
+@app.get(
+    "/monitoring/performance",
+    response_model=PerformanceReportResponse,
+)
+def performance_report(
+    limit: int = 100,
+) -> PerformanceReportResponse:
+    report = build_performance_report(
+        limit=limit
+    )
+
+    return PerformanceReportResponse(**report)

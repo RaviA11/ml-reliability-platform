@@ -78,6 +78,27 @@ class PredictionFeatureLog(Base):
 
     features_json: Mapped[str] = mapped_column(Text)
 
+class GroundTruthLabel(Base):
+    __tablename__ = "ground_truth_labels"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+    )
+
+    request_id: Mapped[str] = mapped_column(
+        String(36),
+        unique=True,
+        index=True,
+    )
+
+    actual_label: Mapped[int] = mapped_column(Integer)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
+
 
 def init_database() -> None:
     Base.metadata.create_all(bind=engine)

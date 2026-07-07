@@ -47,3 +47,30 @@ class DriftReportResponse(BaseModel):
         DriftedFeatureResponse
     ]
     alerts: list[str]
+
+class LabelRequest(BaseModel):
+    request_id: str
+    actual_label: int = Field(
+        ...,
+        ge=0,
+        le=1,
+        description="The actual binary outcome: 0 or 1.",
+    )
+
+
+class LabelResponse(BaseModel):
+    request_id: str
+    actual_label: int
+    status: str
+
+
+class PerformanceReportResponse(BaseModel):
+    status: str
+    sample_size: int
+    accuracy: float | None
+    precision: float | None
+    recall: float | None
+    f1_score: float | None
+    roc_auc: float | None
+    retraining_recommended: bool
+    alerts: list[str]
