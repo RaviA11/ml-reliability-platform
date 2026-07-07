@@ -74,3 +74,21 @@ class PerformanceReportResponse(BaseModel):
     roc_auc: float | None
     retraining_recommended: bool
     alerts: list[str]
+
+
+class ModelMetrics(BaseModel):
+    accuracy: float = Field(..., ge=0.0, le=1.0)
+    f1_score: float = Field(..., ge=0.0, le=1.0)
+    roc_auc: float = Field(..., ge=0.0, le=1.0)
+
+
+class PromotionGateRequest(BaseModel):
+    production_metrics: ModelMetrics
+    candidate_metrics: ModelMetrics
+
+
+class PromotionGateResponse(BaseModel):
+    promote: bool
+    gates: dict[str, bool]
+    metric_deltas: dict[str, float]
+    reasons: list[str]

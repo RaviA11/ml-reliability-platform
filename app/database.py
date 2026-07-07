@@ -173,3 +173,79 @@ def get_recent_feature_records(
         json.loads(record.features_json)
         for record in records
     ]
+
+def save_ground_truth(
+    request_id: str,
+    actual_label: int,
+) -> None:
+    with SessionLocal() as session:
+        prediction_statement = select(
+            PredictionLog
+        ).where(
+            PredictionLog.request_id == request_id
+        )
+
+        prediction_record = session.scalar(
+            prediction_statement
+        )
+
+        if prediction_record is None:
+            raise ValueError(
+                f"No prediction exists for request ID "
+                f"{request_id}."
+            )
+
+        label_statement = select(
+            GroundTruthLabel
+        ).where(
+            GroundTruthLabel.request_id == request_id
+        )
+
+        existing_label = session.scalar(
+            label_statement
+        )
+
+        if existing_label is None:
+            label_record = GroundTruthLabel(
+                request_id=request_id,
+                actual_label=actual_label,
+            )
+            session.add(label_record)
+        else:
+            existing_label.actual_label = actual_label
+
+        session.commit()
+
+
+def get_labeled_predictions(
+    limit: int = 100,
+) -> list[dict]:
+    with SessionLocal() as session:
+        statement = (
+            select(
+                PredictionLog,
+                GroundTruthLabel,
+            )
+            .join(
+                GroundTruthLabel,
+                PredictionLog.request_id
+                == GroundTruthLabel.request_id,
+            )
+            .order_by(
+                GroundTruthLabel.id.desc()
+            )
+            .limit(limit)
+        )
+
+        rows = session.execute(statement).all()
+
+    return [
+        {
+            "request_id": prediction.request_id,
+            "prediction": prediction.prediction,
+            "confidence": prediction.confidence,
+            "actual_label": label.actual_label,
+            "model_version": prediction.model_version,
+        }
+        for prediction, label in rows
+    ]

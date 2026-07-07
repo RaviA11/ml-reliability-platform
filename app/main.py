@@ -19,12 +19,15 @@ from app.schemas import (
     PredictionLogResponse,
     PredictionRequest,
     PredictionResponse,
+    PromotionGateRequest,
+    PromotionGateResponse,
 )
 
 from monitoring.performance import (
     build_performance_report,
 )
 
+from training.promote import evaluate_promotion_gate
 from monitoring.drift import build_drift_report
 from monitoring.report import build_monitoring_report
 
@@ -168,3 +171,22 @@ def performance_report(
     )
 
     return PerformanceReportResponse(**report)
+
+
+@app.post(
+    "/promotion/evaluate",
+    response_model=PromotionGateResponse,
+)
+def evaluate_model_promotion(
+    request: PromotionGateRequest,
+) -> PromotionGateResponse:
+    result = evaluate_promotion_gate(
+        production_metrics=(
+            request.production_metrics.model_dump()
+        ),
+        candidate_metrics=(
+            request.candidate_metrics.model_dump()
+        ),
+    )
+
+    return PromotionGateResponse(**result)
