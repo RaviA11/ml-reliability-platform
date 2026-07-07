@@ -10,10 +10,13 @@ from app.database import (
 )
 from app.model_service import ModelService
 from app.schemas import (
+    MonitoringReportResponse,
     PredictionLogResponse,
     PredictionRequest,
     PredictionResponse,
 )
+
+from monitoring.report import build_monitoring_report
 
 
 app = FastAPI(
@@ -88,3 +91,13 @@ def predict(
 )
 def recent_predictions() -> list[dict]:
     return get_recent_predictions()
+
+@app.get(
+    "/monitoring/report",
+    response_model=MonitoringReportResponse,
+)
+def monitoring_report(
+    limit: int = 100,
+) -> MonitoringReportResponse:
+    report = build_monitoring_report(limit=limit)
+    return MonitoringReportResponse(**report)

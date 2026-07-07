@@ -19,3 +19,14 @@ class PredictionResponse(BaseModel):
 
 class PredictionLogResponse(PredictionResponse):
     created_at: str
+
+
+class MonitoringReportResponse(BaseModel):
+    status: str
+    sample_size: int
+    positive_rate: float | None
+    mean_predicted_confidence: float | None
+    low_confidence_fraction: float | None
+    median_latency_ms: float | None
+    p95_latency_ms: float | None
+    alerts: list[str]
