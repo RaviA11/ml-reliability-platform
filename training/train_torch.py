@@ -23,7 +23,9 @@ BATCH_SIZE = 32
 LEARNING_RATE = 0.001
 EPOCHS = 30
 
+from training.model import BinaryClassifier
 
+'''
 class BinaryClassifier(nn.Module):
     def __init__(self, input_features: int):
         super().__init__()
@@ -38,7 +40,7 @@ class BinaryClassifier(nn.Module):
         )
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        return self.network(inputs)
+        return self.network(inputs)'''
 
 
 def calculate_metrics(
