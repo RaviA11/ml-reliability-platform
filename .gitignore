@@ -7,3 +7,7 @@ mlruns/
 mlartifacts/
 *.db
 .DS_Store
+
+mlflow.db
+predictions.db
+artifacts/
