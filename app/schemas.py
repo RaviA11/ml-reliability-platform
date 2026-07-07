@@ -30,3 +30,20 @@ class MonitoringReportResponse(BaseModel):
     median_latency_ms: float | None
     p95_latency_ms: float | None
     alerts: list[str]
+
+
+class DriftedFeatureResponse(BaseModel):
+    feature: str
+    standardized_mean_shift: float
+    is_drifted: bool
+
+
+class DriftReportResponse(BaseModel):
+    status: str
+    sample_size: int
+    drifted_feature_count: int
+    drifted_feature_fraction: float
+    top_drifted_features: list[
+        DriftedFeatureResponse
+    ]
+    alerts: list[str]

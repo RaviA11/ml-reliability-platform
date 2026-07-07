@@ -1,7 +1,21 @@
+import json
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, Integer, String, create_engine, select
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from sqlalchemy import (
+    DateTime,
+    Float,
+    Integer,
+    String,
+    Text,
+    create_engine,
+    select,
+)
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    sessionmaker,
+)
 
 
 DATABASE_URL = "sqlite:///predictions.db"
@@ -48,6 +62,23 @@ class PredictionLog(Base):
     latency_ms: Mapped[float] = mapped_column(Float)
 
 
+class PredictionFeatureLog(Base):
+    __tablename__ = "prediction_feature_logs"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+    )
+
+    request_id: Mapped[str] = mapped_column(
+        String(36),
+        unique=True,
+        index=True,
+    )
+
+    features_json: Mapped[str] = mapped_column(Text)
+
+
 def init_database() -> None:
     Base.metadata.create_all(bind=engine)
 
@@ -59,9 +90,10 @@ def save_prediction(
     confidence: float,
     threshold: float,
     latency_ms: float,
+    features: list[float],
 ) -> None:
     with SessionLocal() as session:
-        record = PredictionLog(
+        prediction_record = PredictionLog(
             request_id=request_id,
             model_version=model_version,
             prediction=prediction,
@@ -70,7 +102,13 @@ def save_prediction(
             latency_ms=latency_ms,
         )
 
-        session.add(record)
+        feature_record = PredictionFeatureLog(
+            request_id=request_id,
+            features_json=json.dumps(features),
+        )
+
+        session.add(prediction_record)
+        session.add(feature_record)
         session.commit()
 
 
@@ -94,5 +132,23 @@ def get_recent_predictions(limit: int = 20) -> list[dict]:
             "threshold": record.threshold,
             "latency_ms": record.latency_ms,
         }
+        for record in records
+    ]
+
+
+def get_recent_feature_records(
+    limit: int = 100,
+) -> list[list[float]]:
+    with SessionLocal() as session:
+        statement = (
+            select(PredictionFeatureLog)
+            .order_by(PredictionFeatureLog.id.desc())
+            .limit(limit)
+        )
+
+        records = session.scalars(statement).all()
+
+    return [
+        json.loads(record.features_json)
         for record in records
     ]

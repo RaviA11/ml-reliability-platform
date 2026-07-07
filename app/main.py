@@ -10,12 +10,14 @@ from app.database import (
 )
 from app.model_service import ModelService
 from app.schemas import (
+    DriftReportResponse,
     MonitoringReportResponse,
     PredictionLogResponse,
     PredictionRequest,
     PredictionResponse,
 )
 
+from monitoring.drift import build_drift_report
 from monitoring.report import build_monitoring_report
 
 
@@ -73,6 +75,7 @@ def predict(
         confidence=result["confidence"],
         threshold=result["threshold"],
         latency_ms=latency_ms,
+        features=request.features,
     )
 
     return PredictionResponse(
@@ -84,13 +87,13 @@ def predict(
         latency_ms=latency_ms,
     )
 
-
 @app.get(
     "/predictions/recent",
     response_model=list[PredictionLogResponse],
 )
 def recent_predictions() -> list[dict]:
     return get_recent_predictions()
+
 
 @app.get(
     "/monitoring/report",
@@ -101,3 +104,20 @@ def monitoring_report(
 ) -> MonitoringReportResponse:
     report = build_monitoring_report(limit=limit)
     return MonitoringReportResponse(**report)
+
+
+@app.get(
+    "/monitoring/drift",
+    response_model=DriftReportResponse,
+)
+def drift_report(
+    limit: int = 100,
+) -> DriftReportResponse:
+    report = build_drift_report(
+        reference_mean=model_service.scaler_mean,
+        reference_scale=model_service.scaler_scale,
+        feature_names=model_service.feature_names,
+        limit=limit,
+    )
+
+    return DriftReportResponse(**report)
