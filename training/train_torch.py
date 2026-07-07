@@ -1,3 +1,4 @@
+from pathlib import Path
 import random
 
 import mlflow
@@ -225,6 +226,29 @@ def main() -> None:
             )
 
         model = model.to("cpu")
+
+        artifact_directory = Path("artifacts")
+        artifact_directory.mkdir(exist_ok=True)
+
+        bundle_path = artifact_directory / "model_bundle.pt"
+
+        model_bundle = {
+            "model_state_dict": model.state_dict(),
+            "input_features": X_train.shape[1],
+            "scaler_mean": scaler.mean_.astype(np.float32),
+            "scaler_scale": scaler.scale_.astype(np.float32),
+            "feature_names": dataset.feature_names.tolist(),
+            "classification_threshold": 0.5,
+        }
+
+        torch.save(model_bundle, bundle_path)
+
+        mlflow.log_artifact(
+            str(bundle_path),
+            artifact_path="inference_bundle",
+        )
+
+        print(f"\nInference bundle saved to: {bundle_path}")
 
         mlflow.pytorch.log_model(
             pytorch_model=model,
