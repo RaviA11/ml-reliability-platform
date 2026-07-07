@@ -34,6 +34,7 @@ class ModelService:
         self.threshold = float(
             bundle["classification_threshold"]
         )
+        self.model_version = "pytorch-mlp-v1"
 
         self.model = BinaryClassifier(
             input_features=self.input_features
@@ -79,3 +80,5 @@ class ModelService:
             "confidence": probability,
             "threshold": self.threshold,
         }
+    
+        

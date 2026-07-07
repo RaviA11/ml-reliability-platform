@@ -1,7 +1,16 @@
+from time import perf_counter
+from uuid import uuid4
+
 from fastapi import FastAPI, HTTPException
 
+from app.database import (
+    get_recent_predictions,
+    init_database,
+    save_prediction,
+)
 from app.model_service import ModelService
 from app.schemas import (
+    PredictionLogResponse,
     PredictionRequest,
     PredictionResponse,
 )
@@ -13,6 +22,7 @@ app = FastAPI(
 )
 
 model_service = ModelService()
+init_database()
 
 
 @app.get("/health")
@@ -29,6 +39,7 @@ def model_info() -> dict:
         "input_features": model_service.input_features,
         "threshold": model_service.threshold,
         "feature_names": model_service.feature_names,
+        "model_version": model_service.model_version,
     }
 
 
@@ -39,14 +50,41 @@ def model_info() -> dict:
 def predict(
     request: PredictionRequest,
 ) -> PredictionResponse:
+    request_id = str(uuid4())
+    start_time = perf_counter()
+
     try:
-        result = model_service.predict(
-            request.features
-        )
+        result = model_service.predict(request.features)
     except ValueError as error:
         raise HTTPException(
             status_code=422,
             detail=str(error),
         ) from error
 
-    return PredictionResponse(**result)
+    latency_ms = (perf_counter() - start_time) * 1000
+
+    save_prediction(
+        request_id=request_id,
+        model_version=model_service.model_version,
+        prediction=result["prediction"],
+        confidence=result["confidence"],
+        threshold=result["threshold"],
+        latency_ms=latency_ms,
+    )
+
+    return PredictionResponse(
+        request_id=request_id,
+        prediction=result["prediction"],
+        confidence=result["confidence"],
+        threshold=result["threshold"],
+        model_version=model_service.model_version,
+        latency_ms=latency_ms,
+    )
+
+
+@app.get(
+    "/predictions/recent",
+    response_model=list[PredictionLogResponse],
+)
+def recent_predictions() -> list[dict]:
+    return get_recent_predictions()

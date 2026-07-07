@@ -9,6 +9,13 @@ class PredictionRequest(BaseModel):
 
 
 class PredictionResponse(BaseModel):
+    request_id: str
     prediction: int
     confidence: float
     threshold: float
+    model_version: str
+    latency_ms: float
+
+
+class PredictionLogResponse(PredictionResponse):
+    created_at: str
