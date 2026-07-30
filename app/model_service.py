@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import numpy as np
@@ -7,8 +8,14 @@ from training.model import BinaryClassifier
 
 
 class ModelService:
-    def __init__(self, bundle_path: str = "artifacts/model_bundle.pt"):
-        self.bundle_path = Path(bundle_path)
+    def __init__(self, bundle_path: str | None = None):
+        self.bundle_path = Path(
+            bundle_path
+            or os.environ.get(
+                "MODEL_BUNDLE_PATH",
+                "artifacts/model_bundle.pt",
+            )
+        )
 
         if not self.bundle_path.exists():
             raise FileNotFoundError(

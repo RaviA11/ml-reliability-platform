@@ -19,29 +19,17 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 
-RANDOM_STATE = 42
-BATCH_SIZE = 32
-LEARNING_RATE = 0.001
-EPOCHS = 30
-
+from training.config import (
+    ARTIFACT_DIR,
+    BATCH_SIZE,
+    BUNDLE_FILENAME,
+    EPOCHS,
+    LEARNING_RATE,
+    RANDOM_STATE,
+    TEST_SIZE,
+    VALIDATION_SIZE,
+)
 from training.model import BinaryClassifier
-
-'''
-class BinaryClassifier(nn.Module):
-    def __init__(self, input_features: int):
-        super().__init__()
-
-        self.network = nn.Sequential(
-            nn.Linear(input_features, 64),
-            nn.ReLU(),
-            nn.Dropout(0.2),
-            nn.Linear(64, 32),
-            nn.ReLU(),
-            nn.Linear(32, 1),
-        )
-
-    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        return self.network(inputs)'''
 
 
 def calculate_metrics(
@@ -96,7 +84,7 @@ def main() -> None:
     X_train_val, X_test, y_train_val, y_test = train_test_split(
         features,
         labels,
-        test_size=0.20,
+        test_size=TEST_SIZE,
         random_state=RANDOM_STATE,
         stratify=labels,
     )
@@ -104,7 +92,7 @@ def main() -> None:
     X_train, X_val, y_train, y_val = train_test_split(
         X_train_val,
         y_train_val,
-        test_size=0.25,
+        test_size=VALIDATION_SIZE,
         random_state=RANDOM_STATE,
         stratify=y_train_val,
     )
@@ -227,10 +215,10 @@ def main() -> None:
 
         model = model.to("cpu")
 
-        artifact_directory = Path("artifacts")
+        artifact_directory = ARTIFACT_DIR
         artifact_directory.mkdir(exist_ok=True)
 
-        bundle_path = artifact_directory / "model_bundle.pt"
+        bundle_path = artifact_directory / BUNDLE_FILENAME
 
         model_bundle = {
             "model_state_dict": model.state_dict(),

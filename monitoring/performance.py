@@ -8,11 +8,11 @@ from sklearn.metrics import (
 )
 
 from app.database import get_labeled_predictions
-
-
-MINIMUM_LABELED_SAMPLES = 30
-ACCURACY_THRESHOLD = 0.90
-F1_THRESHOLD = 0.90
+from training.config import (
+    ACCURACY_THRESHOLD,
+    F1_THRESHOLD,
+    MINIMUM_LABELED_SAMPLES,
+)
 
 
 def build_performance_report(

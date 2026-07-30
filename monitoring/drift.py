@@ -1,10 +1,10 @@
 import numpy as np
 
 from app.database import get_recent_feature_records
-
-
-MEAN_SHIFT_THRESHOLD = 0.75
-DRIFTED_FEATURE_FRACTION_THRESHOLD = 0.20
+from training.config import (
+    DRIFTED_FEATURE_FRACTION_THRESHOLD,
+    MEAN_SHIFT_THRESHOLD,
+)
 
 
 def build_drift_report(

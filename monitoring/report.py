@@ -1,11 +1,11 @@
 import numpy as np
 
 from app.database import get_recent_predictions
-
-
-LOW_CONFIDENCE_THRESHOLD = 0.60
-LOW_CONFIDENCE_ALERT_FRACTION = 0.20
-LATENCY_ALERT_THRESHOLD_MS = 100.0
+from training.config import (
+    LATENCY_ALERT_THRESHOLD_MS,
+    LOW_CONFIDENCE_ALERT_FRACTION,
+    LOW_CONFIDENCE_THRESHOLD,
+)
 
 
 def build_monitoring_report(limit: int = 100) -> dict:
