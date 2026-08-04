@@ -11,7 +11,7 @@ Then, in a second terminal:
 See benchmarks/README.md for the full experiment matrix.
 """
 
-from locust import HttpUser, between, events, task
+from locust import HttpUser, constant, events, task
 
 # The 30-feature sample request documented in the project README.
 VALID_FEATURES = [
@@ -64,7 +64,7 @@ reported_inference_latencies_ms: list[float] = []
 
 
 class PredictionUser(HttpUser):
-    wait_time = between(0.05, 0.2)
+    wait_time = constant(0)
 
     @task
     def predict(self) -> None:

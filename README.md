@@ -60,6 +60,40 @@ training code path.
 
 ---
 
+## Measured behavior
+
+The `/predict` endpoint was load-tested with Locust at 100 concurrent
+users, 2 minutes per configuration, against a freshly created database
+each run. Every request performs PyTorch inference and persists
+prediction metadata and input features to SQLite.
+
+| Configuration | req/s | p50 | p95 | p99 |
+|---|---:|---:|---:|---:|
+| 1 worker, journal=delete | 1293 | 65ms | 97ms | 310ms |
+| 1 worker, journal=WAL | 1393 | 61ms | 100ms | 260ms |
+| 4 workers, journal=delete | 1179 | 37ms | 230ms | 1100ms |
+| 4 workers, journal=WAL | 1864 | 22ms | 140ms | 700ms |
+
+The bottleneck is two-layered. Median latency is CPU-bound in a single
+Python process — inference itself is only 0.24ms of a 65ms median, and
+adding worker processes nearly halves it. Tail latency is bound by
+SQLite's single-writer lock, which is why adding processes makes the
+tail worse even as the median improves. WAL mitigates that contention
+but cannot remove it.
+
+No configuration wins on both axes: 4 workers with WAL gives the best
+throughput and median, 1 worker with WAL gives the best tail.
+
+WAL is opt-in via `SQLITE_WAL=1`, off by default so the original
+behaviour stays reproducible.
+
+See [`docs/failure-analysis.md`](docs/failure-analysis.md) for the
+methodology, the isolation experiments, the tradeoffs accepted, and the
+limitations of these measurements. Load tests live in
+[`benchmarks/`](benchmarks/).
+
+---
+
 ## Tech stack
 
 | Category | Technology |
@@ -69,6 +103,7 @@ training code path.
 | Experiment tracking | MLflow |
 | Storage | SQLAlchemy (SQLite by default; swappable via `DATABASE_URL`) |
 | Testing | Pytest, FastAPI's `TestClient` |
+| Load testing | Locust |
 | Data | NumPy, scikit-learn |
 
 ---
@@ -137,6 +172,10 @@ curl -X POST http://127.0.0.1:8000/predict \
 Every call is logged (inputs, output, latency) for the monitoring
 endpoints below. A wrong feature count returns `422`.
 
+`latency_ms` measures model inference only — it excludes persistence
+and serialization, which dominate real request time under load. See
+[Measured behavior](#measured-behavior).
+
 ### `GET /model-info`
 Returns the served model's version, input dimensionality, and feature names.
 
@@ -146,7 +185,7 @@ Returns the most recently served predictions.
 ### `GET /monitoring/report`
 Rolling summary of served predictions: positive rate, mean
 confidence, the fraction of low-confidence predictions, and p50/p95
-latency. Flags an alert if low-confidence predictions or latency
+latency (inference only — see the caveat under `POST /predict`). Flags an alert if low-confidence predictions or latency
 exceed configured thresholds (see `training/config.py`).
 
 ### `GET /monitoring/drift`
@@ -253,9 +292,16 @@ ml-reliability-platform/
 - The demo model is intentionally simple (a small MLP on tabular
   data) — the point of this project is the surrounding
   infrastructure, not model architecture.
-- SQLite is used for simplicity; `DATABASE_URL` can be pointed at
-  Postgres or another SQLAlchemy-supported database without code
-  changes.
+- SQLite is the default for simplicity, and load testing showed its
+  single-writer lock is what bounds tail latency under concurrency —
+  no journal mode or worker count removed it. `DATABASE_URL` can be
+  pointed at Postgres or another SQLAlchemy-supported database without
+  code changes.
+- Prediction logging grows without bound: roughly 500 bytes per
+  request, dominated by the JSON-encoded feature vector. No retention
+  or pruning exists.
+- The latency reported by `/monitoring/report` covers inference only,
+  so it understates real request latency by roughly 20x under load.
 - Drift detection uses a standardized mean-shift heuristic per
   feature rather than a full distributional test (e.g.
   Kolmogorov–Smirnov) — a reasonable next step if extending this
@@ -267,6 +313,10 @@ ml-reliability-platform/
 - Automated retraining triggered by the performance monitor's
   `retraining_recommended` flag
 - Authentication on write endpoints (`/labels`, `/promotion/evaluate`)
+- Postgres for concurrent writes, or moving persistence off the
+  request path entirely
+- Instrumenting end-to-end request latency rather than inference-only
+- A retention policy for the prediction log
 
 ---
 

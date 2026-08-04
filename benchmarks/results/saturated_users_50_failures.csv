@@ -1,0 +1,3 @@
+Method,Name,Error,Occurrences
+POST,/predict,CatchResponseError('Unexpected status code: 0'),1
+POST,/predict,CatchResponseError('Unexpected status code: 500'),1
