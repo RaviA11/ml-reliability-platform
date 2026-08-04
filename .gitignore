@@ -11,3 +11,7 @@ mlartifacts/
 mlflow.db
 predictions.db
 artifacts/
+
+predictions.db
+predictions.db-shm
+predictions.db-wal
