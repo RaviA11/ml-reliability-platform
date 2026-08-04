@@ -9,6 +9,7 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    event,
     select,
 )
 from sqlalchemy.orm import (
@@ -24,10 +25,53 @@ DATABASE_URL = os.environ.get(
     "sqlite:///predictions.db",
 )
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False},
+# SQLite serializes writes. Under concurrent load the default
+# behaviour is to fail immediately on a locked database, so a busy
+# timeout makes writers wait instead. Configurable so the benchmark
+# can measure the default and the tuned configuration.
+SQLITE_BUSY_TIMEOUT_SECONDS = float(
+    os.environ.get("SQLITE_BUSY_TIMEOUT", "5")
 )
+
+# WAL (write-ahead logging) lets readers proceed during a write and
+# reduces writer contention. Off by default so the benchmark baseline
+# reflects the original configuration; set SQLITE_WAL=1 to enable.
+SQLITE_WAL_ENABLED = os.environ.get("SQLITE_WAL", "0") == "1"
+
+_is_sqlite = DATABASE_URL.startswith("sqlite")
+
+if _is_sqlite:
+    engine = create_engine(
+        DATABASE_URL,
+        connect_args={
+            "check_same_thread": False,
+            "timeout": SQLITE_BUSY_TIMEOUT_SECONDS,
+        },
+    )
+else:
+    engine = create_engine(DATABASE_URL)
+
+
+@event.listens_for(engine, "connect")
+def _configure_sqlite_connection(dbapi_connection, connection_record):
+    """Apply per-connection SQLite pragmas.
+
+    Pragmas are connection-scoped, so they are set on every new
+    connection rather than once at startup. journal_mode is a
+    persistent database property, but re-issuing it is harmless.
+    """
+    if not _is_sqlite or not SQLITE_WAL_ENABLED:
+        return
+
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        # NORMAL trades a small durability guarantee for far fewer
+        # fsyncs per commit. In WAL mode a crash can lose the most
+        # recent transactions but cannot corrupt the database.
+        cursor.execute("PRAGMA synchronous=NORMAL")
+    finally:
+        cursor.close()
 
 SessionLocal = sessionmaker(
     bind=engine,
